@@ -1,76 +1,96 @@
-<div align="center">
+# YOLOv8을 활용한 실시간 차량 흠집 탐지 프로그램
 
-# Real-Time Car Scratch Detection & 3D Spatial Mapping
-**실시간 비전 AI와 3D 공간 시뮬레이션을 융합한 지능형 결함 검출 프로토타입**
+## 1. 프로젝트 개요
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white">
-  <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white">
-  <img src="https://img.shields.io/badge/OpenCV-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white">
-  <img src="https://img.shields.io/badge/YOLOv8-00FFFF?style=for-the-badge&logo=yolo&logoColor=black">
-</p>
+본 프로젝트는 차량의 외관에 발생한 흠집을 실시간으로 찾아내는 프로그램을 제작하는 것을 목표로 한다.
 
-</div>
+웹캠을 통해 차량의 영상을 입력받고, 학습된 인공지능 모델을 이용하여 흠집이 있는 부분을 찾아낸다. 탐지된 부분은 화면에 네모 상자로 표시하며, 해당 위치의 중심 좌표도 함께 확인할 수 있도록 구성하였다.
 
-<br/>
+이를 통해 차량 외관을 확인하는 과정을 자동화하고, 흠집을 보다 편리하게 확인할 수 있도록 하였다.
 
-##  01. OVERVIEW & CONCEPT
-> **"단순한 이미지 인식을 넘어, 자율주행 검사 로봇의 눈을 통해 3D 가상 공간에 결함을 입체적으로 기록합니다."**
+## 2. 프로그램 구성
 
-본 프로젝트는 차량 외관 스크래치를 정밀 타겟팅하는 **YOLOv8m 2D Object Detection** 모델과, 추출된 픽셀 좌표를 가상의 3D 공간 매트릭스로 실시간 변환하는 **Open3D** 엔진을 통합하여 구현되었습니다. 
+프로그램은 크게 영상 입력, 흠집 탐지, 위치 확인, 결과 출력의 과정으로 이루어진다.
 
-향후 스마트 팩토리 환경에서 **AGV(무인 자율주행 로봇) 기반의 모바일 순회 검사 시스템**으로 확장하기 위한 핵심 비전(Vision) 및 텔레메트리(Telemetry) 아키텍처를 지향합니다.
+1. 웹캠을 통해 실시간 영상을 입력받는다.
+2. YOLOv8 모델을 이용하여 영상 속 흠집을 탐지한다.
+3. 탐지된 흠집을 네모 상자로 표시한다.
+4. 탐지된 영역의 중심 좌표를 계산한다.
+5. 화면에 탐지 결과를 출력하고, 좌표 정보를 터미널에 표시한다.
 
-<br/>
+## 3. 주요 기능
 
-##  02. SYSTEM ARCHITECTURE
-```text
- ┌──────────────────────┐      ┌─────────────────────────┐
- │   AGV Vision Node    │ ───> │  YOLOv8m Custom Model   │
- │   Stream (640x640)   │      │ (GPU CUDA Acceleration) │
- └──────────────────────┘      └─────────────────────────┘
-                                            │
-                                            ▼ (Bounding Box & Center: cx, cy)
- ┌──────────────────────┐      ┌─────────────────────────┐
- │ Virtual 3D Rendering │ <─── │  Open3D Spatial Engine  │
- │ & Telemetry Monitor  │      │ (Zero Memory-Leak Map)  │
- └──────────────────────┘      └─────────────────────────┘
+### 3-1. 실시간 영상 입력
 
- 03. CORE FEATURES
- Custom YOLOv8m Inference Engine
-고정밀 미세 결함 포착: 직접 수집 및 정제한 맞춤형 데이터셋으로 학습된 best.pt 가중치 활용
+OpenCV를 이용하여 컴퓨터에 연결된 웹캠의 영상을 입력받는다. 영상의 가로와 세로 크기는 각각 640으로 설정하였으며, 입력된 영상은 흠집 탐지에 사용된다.
 
-실시간 최적화: 640x640 입력 해상도 최적화 및 torch.cuda 강제 병렬 연산을 통해 자율주행 로봇의 이동 속도에 구애받지 않는 고속 프레임 확보
+### 3-2. 인공지능을 이용한 흠집 탐지
 
- Dynamic Open3D Spatial Simulation
-실시간 공간 변환: 2D 화면상의 바운딩 박스 중심 좌표(cx, cy)를 가상 3D 차체 표면 좌표계로 실시간 매핑
+YOLOv8 모델을 사용하여 영상 속 차량 흠집을 찾아낸다.
 
-메모리 누수 원천 차단: 매 프레임 객체를 새로 생성하지 않고, 단일 포인트 클라우드를 동적으로 갱신(vis.update_geometry)하는 고효율 루프 설계 적용
+미리 학습된 `best.pt` 파일을 불러와 탐지에 활용하며, 탐지 신뢰도 기준은 0.3으로 설정하였다. 이를 통해 기준에 맞는 탐지 결과를 화면에 표시한다.
 
- AGV Integration Ready (Future Scope)
-단일 스크립트(app.py) 구조로 모듈화되어, 향후 ROS/ROS2(Gazebo 시뮬레이터) 환경에서 AGV의 카메라 토픽(/camera/image_raw)을 구독(Subscribe)하는 형태로 즉각적인 시스템 확장이 가능하도록 설계
+### 3-3. 탐지 위치 계산
 
- 04. REPOSITORY STRUCTURE
-Plaintext
- car-scratch-scan
- ┣ app.py      # [Main Engine] 2D 탐지 + Open3D 3D 매핑 통합 시뮬레이터
- ┣ best.pt     # [Model Weights] 커스텀 학습된 YOLOv8m 가중치 (로컬 주입 필요)
+흠집이 발견되면 해당 영역의 네모 상자 좌표를 이용하여 중심 위치를 계산한다.
 
- 05. GETTING STARTED
- Prerequisite Libraries
-가상환경(Virtual Environment) 세팅 후 아래의 명령어를 통해 필수 라이브러리를 설치합니다.
+중심 좌표는 다음과 같은 방식으로 구한다.
 
-Bash
-pip install ultralytics opencv-python open3d torch numpy
- Execution
-커스텀 학습된 가중치 파일인 best.pt를 프로젝트 루트 디렉토리에 위치시킵니다.
+- 중심 X 좌표: (왼쪽 좌표 + 오른쪽 좌표) / 2
+- 중심 Y 좌표: (위쪽 좌표 + 아래쪽 좌표) / 2
 
-통합 메인 엔진인 app.py를 구동합니다.
+계산된 좌표는 터미널에 출력되며, 영상에서 흠집이 발견된 위치를 수치로 확인할 수 있다.
 
-Bash
+### 3-4. 탐지 결과 화면 출력
+
+OpenCV를 이용하여 흠집이 탐지된 영상에 네모 상자를 표시한다.
+
+이를 통해 사용자는 실시간으로 흠집의 위치를 확인할 수 있다. 또한 키보드의 Q 키를 누르면 프로그램이 종료되도록 구현하였다.
+
+## 4. 사용 기술
+
+| 기술 | 사용 목적 |
+|---|---|
+| Python | 프로그램 작성 |
+| YOLOv8 | 차량 흠집 탐지 |
+| OpenCV | 웹캠 영상 입력 및 결과 표시 |
+| PyTorch | 인공지능 모델 실행 및 연산 장치 선택 |
+
+## 5. 프로그램 실행 방법
+
+프로그램을 실행하기 위해 필요한 라이브러리를 설치한다.
+
+```bash
+pip install ultralytics opencv-python torch
+```
+
+설치가 완료되면 `app.py`와 학습된 모델 파일인 `best.pt`를 같은 폴더에 배치한다.
+
+이후 다음 명령어를 입력하여 프로그램을 실행한다.
+
+```bash
 python app.py
-Tip: 프로그램 실행 중 언제든 윈도우 창에서 q 키를 누르면 프로세스가 안전하게 종료(Release)됩니다.
+```
 
-NOTE
-대용량 바이너리 가중치 파일인 best.pt는 깃허브 저장소 용량 정책에 따라 업로드 목록에서 제외되었습니다. 로컬 환경에서 별도 빌드한 가중치를 주입 후 실행해 주세요.
+프로그램이 실행되면 웹캠 영상에서 흠집을 찾아 화면에 표시한다. 종료할 때는 Q 키를 누르면 된다.
 
+## 6. 향후 발전 방향
+
+현재 프로그램은 영상 속 흠집을 탐지하고 해당 위치를 좌표로 출력하는 기능을 구현하였다.
+
+앞으로 다음과 같은 기능을 추가하여 프로그램을 발전시킬 수 있다.
+
+- 다양한 차량과 흠집 사진을 추가하여 탐지 정확도 향상
+- 흠집의 크기와 종류를 구분하는 기능 추가
+- 탐지된 흠집의 위치와 결과를 저장하는 기능 추가
+- 자동 운반 장치와 연동하여 차량 검사 과정 자동화
+
+이러한 기능을 추가한다면 차량 외관 검사뿐만 아니라 공장이나 자동차 생산 현장에서도 활용할 수 있을 것으로 기대된다.
+
+## 7. 결론
+
+본 프로젝트에서는 YOLOv8과 OpenCV를 활용하여 차량의 흠집을 실시간으로 탐지하는 프로그램을 구현하였다.
+
+웹캠으로 영상을 입력받고, 인공지능 모델을 통해 흠집을 찾아내며, 탐지된 영역을 화면에 표시하고 중심 좌표를 계산하도록 제작하였다.
+
+이를 통해 인공지능을 활용한 영상 분석과 실시간 객체 탐지의 기본적인 과정을 구현할 수 있었다. 향후 탐지 정확도 향상과 결과 저장 기능 등을 추가한다면 더욱 실용적인 차량 외관 검사 프로그램으로 발전시킬 수 있을 것이다.
