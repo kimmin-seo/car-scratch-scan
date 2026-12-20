@@ -218,7 +218,7 @@ python app.py
 실행하면 웹캠 탐지 화면과 3D 매핑 화면이 함께 나타난다. Q 키를 누르면 프로그램이 종료된다.
 
 
-<img width="1344" height="756" alt="image" src="https://github.com/user-attachments/assets/ca4ecd22-6d8f-4fbe-87b1-4760862537ae" />
+<img width="1672" height="941" alt="image" src="https://github.com/user-attachments/assets/21ea47f7-0906-4987-83b1-3e9fc10fa8ac" />
 
 
 
