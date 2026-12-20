@@ -25,58 +25,17 @@
 
 ## 3. 주요 코드 및 기능 설명
 
-### 3-1. 필요한 라이브러리 불러오기
-
-프로그램에서 사용하는 주요 라이브러리는 다음과 같다.
+### 3-1. YOLO 모델 불러오기
 
 ```python
-import cv2
-from ultralytics import YOLO
-import open3d as o3d
-import numpy as np
-import torch
-```
-
-- `cv2`: 웹캠 영상 입력과 탐지 결과 출력에 사용한다.
-- `YOLO`: 학습된 인공지능 모델을 불러와 흠집을 탐지한다.
-- `open3d`: 3D 점 데이터와 시각화 화면을 구성한다.
-- `numpy`: 좌표와 점 데이터를 배열 형태로 처리한다.
-- `torch`: 인공지능 모델의 실행 환경과 연산 장치를 관리한다.
-
-### 3-2. 실행 장치 선택 및 모델 불러오기
-
-```python
-device = 'cuda' if torch.cuda.is_available() else 'cpu'
-
 model = YOLO("best.pt")
 model.to(device)
 model.overrides["verbose"] = False
 ```
 
-인공지능 모델을 실행하기 전에 GPU 사용이 가능한지 확인한다. GPU를 사용할 수 있으면 CUDA를 선택하고, 사용할 수 없으면 CPU를 사용한다.
+학습이 완료된 흠집 탐지 모델인 `best.pt`를 불러오는 코드이다. 본 프로젝트에서는 YOLOv8m을 기반으로 학습한 모델을 사용하였으며, 설정된 실행 장치에 모델을 배치하여 탐지 작업을 준비한다.
 
-이후 `best.pt` 파일을 불러와 흠집 탐지에 사용할 모델을 준비한다.
-
-### 3-3. 웹캠 영상 입력
-
-```python
-cap = cv2.VideoCapture(0)
-
-cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 640)
-```
-
-`VideoCapture(0)`은 컴퓨터의 기본 웹캠을 연결하는 코드이다.
-
-영상의 가로와 세로 크기를 각각 640으로 요청하며, 이후 반복문에서 카메라 영상을 계속 읽어온다.
-
-```python
-ret, frame = cap.read()
-```
-
-여기서 `ret`은 영상이 정상적으로 입력되었는지 확인하는 값이고, `frame`은 실제로 입력받은 영상 데이터이다. 영상을 정상적으로 읽지 못하면 반복문을 종료한다.
-
-### 3-4. 영상 속 흠집 탐지
+### 3-2. 영상 속 흠집 탐지
 
 ```python
 results = model(
@@ -89,16 +48,16 @@ results = model(
 annotated_frame = results[0].plot()
 ```
 
-입력받은 영상은 YOLOv8 모델에 전달된다.
+카메라에서 입력받은 영상(`frame`)을 YOLO 모델에 전달하여 흠집을 탐지하는 핵심 코드이다.
 
-- `frame`: 분석할 웹캠 영상
-- `conf=0.3`: 탐지 결과를 표시하기 위한 신뢰도 기준
-- `imgsz=640`: 모델 분석에 사용하는 영상 크기 설정
-- `device=device`: 앞에서 선택한 GPU 또는 CPU 사용
+모델은 입력 영상에서 학습된 흠집의 특징을 분석하고, 흠집으로 판단되는 영역을 찾아낸다.
 
-분석이 끝나면 `plot()`을 통해 탐지된 영역을 네모 상자로 표시한 영상을 만든다.
+- `conf=0.3`: 탐지 결과의 최소 신뢰도 기준을 설정한다.
+- `imgsz=640`: 모델의 입력 이미지 크기를 설정한다.
+- `device=device`: CPU 또는 GPU를 이용해 탐지 작업을 수행한다.
+- `plot()`: 탐지된 흠집 영역을 네모 상자로 표시한다.
 
-### 3-5. 흠집의 중심 좌표 계산
+### 3-3. 탐지 결과 및 중심 좌표 추출
 
 ```python
 boxes = results[0].boxes
@@ -111,18 +70,13 @@ if len(boxes) > 0:
         cy = int((xyxy[1] + xyxy[3]) / 2)
 ```
 
-모델이 흠집을 탐지하면 해당 영역의 좌표를 가져온다.
+YOLO 모델이 탐지한 흠집 영역의 좌표를 가져오는 부분이다.
 
-`xyxy`에는 네모 상자의 왼쪽 위 좌표와 오른쪽 아래 좌표가 들어 있다.
+탐지 결과에는 네모 상자의 왼쪽 위와 오른쪽 아래 좌표가 저장되어 있으며, 두 좌표의 평균을 계산하여 흠집 영역의 중심 위치를 구한다.
 
-- `xyxy[0]`: 왼쪽 X 좌표
-- `xyxy[1]`: 위쪽 Y 좌표
-- `xyxy[2]`: 오른쪽 X 좌표
-- `xyxy[3]`: 아래쪽 Y 좌표
+이렇게 추출한 중심 좌표는 이후 3D 화면에 흠집 위치를 표시하는 데 사용된다.
 
-두 좌표의 평균을 계산하면 탐지 영역의 중심 위치를 구할 수 있다.
-
-### 3-6. 탐지 위치를 3D 화면에 표시
+### 3-4. 3D 화면에 탐지 위치 반영
 
 ```python
 mapped_3d_point = np.array([
@@ -134,59 +88,11 @@ mapped_3d_point = np.array([
 scratch_points.append(mapped_3d_point)
 ```
 
-앞에서 계산한 중심 좌표를 3D 화면에 표시하기 위한 좌표로 변환한다.
+계산된 흠집의 중심 좌표를 3D 화면에 표시하기 위한 좌표로 변환한다.
 
-X와 Y 좌표는 500으로 나누어 크기를 조정하고, Z 좌표는 0.05로 고정한다.
+X와 Y 좌표는 일정한 비율로 조정하고 Z 좌표는 0.05로 고정한다. 변환된 좌표는 저장 목록에 추가되며, Open3D 화면에서 붉은색 점으로 표시된다.
 
-변환된 좌표는 `scratch_points` 목록에 추가된다. 이 목록은 프로그램이 실행되는 동안 탐지된 위치를 계속 저장하는 역할을 한다.
-
-여기서 사용하는 좌표는 실제 차량의 위치나 깊이를 측정한 값이 아니다. 영상의 중심 좌표를 간단한 계산식으로 변환하여 3D 화면에 표시하기 위한 값이다.
-
-### 3-7. 3D 차체 화면 구성 및 갱신
-
-```python
-points = np.random.rand(1000, 3) * [2.0, 1.0, 0.1]
-
-pcd = o3d.geometry.PointCloud()
-pcd.points = o3d.utility.Vector3dVector(points)
-pcd.paint_uniform_color([0.7, 0.7, 0.7])
-
-vis.add_geometry(pcd)
-```
-
-Open3D를 이용하여 3D 화면을 구성한다.
-
-먼저 임의의 좌표 1,000개를 생성한다. 이 좌표들은 가상의 차량 표면을 표현하기 위한 점 데이터이며, 회색으로 표시한다.
-
-흠집 위치를 표시할 점 데이터는 별도로 생성하고 붉은색으로 설정한다.
-
-```python
-scratch_pcd.points = o3d.utility.Vector3dVector(
-    np.array(scratch_points)
-)
-
-vis.update_geometry(scratch_pcd)
-```
-
-새로운 흠집이 탐지되면 저장된 좌표 목록을 3D 점 데이터에 반영한다. 이후 `update_geometry()`를 호출하여 화면에 표시된 흠집 위치를 갱신한다.
-
-따라서 흠집이 탐지될 때마다 3D 화면에 붉은색 점이 추가되는 방식으로 작동한다.
-
-### 3-8. 두 화면의 실시간 출력 및 종료
-
-```python
-cv2.imshow("Scratch Detection", annotated_frame)
-
-vis.poll_events()
-vis.update_renderer()
-
-if cv2.waitKey(1) & 0xFF == ord('q'):
-    break
-```
-
-OpenCV는 흠집이 표시된 웹캠 영상을 출력하고, Open3D는 3D 화면을 갱신한다.
-
-두 화면은 프로그램의 반복문 안에서 함께 갱신된다. 사용자가 Q 키를 입력하면 반복문을 종료하고 카메라와 화면을 정리한다.
+이 좌표는 실제 차량의 깊이를 측정한 값이 아니라, 영상의 2차원 좌표를 변환하여 3D 화면에 표현한 값이다.
 
 ## 4. 사용 기술
 
