@@ -139,7 +139,8 @@ python app.py
 
 ## 6. 모델 검증 결과 및 분석
 
-<img width="1672" height="941" alt="image" src="https://github.com/user-attachments/assets/f4d22ac4-d3eb-447a-a2e1-431f6e413be5" />
+<img width="1344" height="756" alt="image" src="https://github.com/user-attachments/assets/e3bb7d81-4f80-4fc3-ac13-a4811a7cea85" />
+
 
 학습된 YOLOv8 모델의 검증 데이터 356장을 이용하여 탐지 성능을 확인하였다.
 
