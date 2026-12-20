@@ -217,6 +217,10 @@ python app.py
 
 실행하면 웹캠 탐지 화면과 3D 매핑 화면이 함께 나타난다. Q 키를 누르면 프로그램이 종료된다.
 
+
+<img width="1172" height="263" alt="image" src="https://github.com/user-attachments/assets/3e2b6982-db6f-4cbc-8da8-2baac162f767" />
+
+
 ## 6. 향후 발전 방향
 
 현재 프로그램의 3D 화면은 임의로 생성한 점들을 차량 표면처럼 사용하고, 영상에서 계산한 중심 좌표를 변환하여 표시하는 방식이다.
